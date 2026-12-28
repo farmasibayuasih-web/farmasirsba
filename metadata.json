@@ -1,0 +1,8 @@
+{
+  "name": "ArsipPegawai",
+  "description": "Portal penyimpanan dan pengunduhan dokumen internal khusus pegawai yang dapat diinstal sebagai aplikasi di Android dan iPhone.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

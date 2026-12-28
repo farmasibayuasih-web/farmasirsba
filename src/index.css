@@ -1,0 +1,117 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-sans: 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0px, env(safe-area-inset-top));
+}
+
+.notulen-word-body p {
+  margin-bottom: 0.65rem;
+  text-indent: 1.75rem;
+  text-align: justify;
+}
+
+.notulen-word-body ol {
+  list-style-type: decimal;
+  margin: 0.35rem 0 0.75rem 2.75rem;
+}
+
+.notulen-word-body ol[type='a'] {
+  list-style-type: lower-alpha;
+}
+
+.notulen-word-body ol[type='A'] {
+  list-style-type: upper-alpha;
+}
+
+.notulen-word-body ul {
+  list-style-type: disc;
+  margin: 0.35rem 0 0.75rem 2.75rem;
+}
+
+.notulen-word-body li {
+  margin-bottom: 0.25rem;
+}
+
+.notulen-word-body table {
+  margin: 0.4rem 0 0.75rem 1.75rem;
+  border-collapse: collapse;
+}
+
+.notulen-word-body td,
+.notulen-word-body th {
+  padding: 2px 8px 2px 0;
+  vertical-align: top;
+}
+
+.notulen-word-body a {
+  color: #1d4ed8;
+  text-decoration: underline;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+
+  aside,
+  header.app-topbar,
+  nav {
+    display: none !important;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+  }
+
+  .notulen-a4-page {
+    border: none !important;
+    box-shadow: none !important;
+    max-width: none !important;
+    padding: 15mm 20mm !important;
+    page-break-after: always;
+  }
+
+  .notulen-kop-baku-img {
+    width: 170mm !important;
+    height: 39mm !important;
+    max-width: none !important;
+  }
+
+  .notulen-a4-page:last-child {
+    page-break-after: auto;
+  }
+}
+

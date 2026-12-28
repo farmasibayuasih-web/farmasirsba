@@ -1,0 +1,1004 @@
+{
+  "entities": {
+    "Employee": {
+      "title": "Employee",
+      "description": "Authorized company employee record keyed by normalized lowercase email key.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "staff"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"]
+        },
+        "addedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "fullName", "department", "role", "status", "addedByUid", "createdAt", "updatedAt"]
+    },
+    "AccessRequest": {
+      "title": "AccessRequest",
+      "description": "Pending or processed sign-in and registration request submitted by a Google user, keyed by normalized lowercase email key.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "requesterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "approved", "rejected"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "fullName", "department", "note", "requesterUid", "status", "createdAt", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Elevated admin marker keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "grantedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedByUid", "createdAt"]
+    },
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Isolated PII profile for an authenticated employee.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "department": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "department", "lastLoginAt", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Editable document category used to organize folders and employee files.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Folder": {
+      "title": "Folder",
+      "description": "Category folder or nested sub-folder for organizing employee files.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "parentId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "department", "description", "parentId", "createdByUid", "createdByName", "createdAt", "updatedAt"]
+    },
+    "VaultFile": {
+      "title": "VaultFile",
+      "description": "Metadata for an uploaded company file accessible only to active employees.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "originalName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "sizeBytes": {
+          "type": "integer"
+        },
+        "folderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "storageName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "pattern": "^[a-zA-Z0-9._\\-]+$"
+        },
+        "masterEmployeeId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$",
+          "description": "Optional MasterEmployee ID linking this file to an employee completeness dossier."
+        },
+        "uploadedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uploadedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "downloadCount": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "archived"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "originalName",
+        "mimeType",
+        "sizeBytes",
+        "folderId",
+        "department",
+        "description",
+        "storageName",
+        "uploadedByUid",
+        "uploadedByName",
+        "downloadCount",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DownloadLog": {
+      "title": "DownloadLog",
+      "description": "Immutable audit record created whenever an active employee downloads a file.",
+      "type": "object",
+      "properties": {
+        "fileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "downloadedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["fileId", "fileName", "userId", "userName", "department", "downloadedAt"]
+    },
+    "EmergencyTrolleyReport": {
+      "title": "EmergencyTrolleyReport",
+      "description": "User-submitted emergency trolley inspection form entry inside the LAPORAN TROLI EMERGENSI folder.",
+      "type": "object",
+      "properties": {
+        "folderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tanggal": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "namaApoteker": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "depoUnit": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "jumlahObat": {
+          "type": "integer"
+        },
+        "keteranganObat": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "jumlahBmhp": {
+          "type": "integer"
+        },
+        "keteranganBmhp": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "tanggalKadaluarsa": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "gambar1": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 180
+        },
+        "gambar2": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 180
+        },
+        "gambar3": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 180
+        },
+        "submittedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "submittedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "folderId",
+        "tanggal",
+        "namaApoteker",
+        "depoUnit",
+        "jumlahObat",
+        "keteranganObat",
+        "jumlahBmhp",
+        "keteranganBmhp",
+        "tanggalKadaluarsa",
+        "gambar1",
+        "gambar2",
+        "gambar3",
+        "submittedByUid",
+        "submittedByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TemperatureMonitoringReport": {
+      "title": "TemperatureMonitoringReport",
+      "description": "User-submitted temperature monitoring form entry inside sub-folders of LAPORAN MONITORING SUHU.",
+      "type": "object",
+      "properties": {
+        "folderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "namaUnitDepo": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "bulan": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 20
+        },
+        "tahun": {
+          "type": "integer"
+        },
+        "gambar": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 180
+        },
+        "keterangan": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "submittedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "submittedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "folderId",
+        "namaUnitDepo",
+        "bulan",
+        "tahun",
+        "gambar",
+        "keterangan",
+        "submittedByUid",
+        "submittedByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmployeeAbsenceReport": {
+      "title": "EmployeeAbsenceReport",
+      "description": "Admin-only employee absence report form with date and 7 employee-reason slots (2.1-2.7).",
+      "type": "object",
+      "properties": {
+        "tanggal": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "pegawai1Nama": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "pegawai1Alasan": { "type": "string", "enum": ["", "SAKIT", "CUTI", "CUTI ALASAN PENTING", "TANPA KETERANGAN", "CUTI MELAHIRKAN"] },
+        "pegawai2Nama": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "pegawai2Alasan": { "type": "string", "enum": ["", "SAKIT", "CUTI", "CUTI ALASAN PENTING", "TANPA KETERANGAN", "CUTI MELAHIRKAN"] },
+        "pegawai3Nama": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "pegawai3Alasan": { "type": "string", "enum": ["", "SAKIT", "CUTI", "CUTI ALASAN PENTING", "TANPA KETERANGAN", "CUTI MELAHIRKAN"] },
+        "pegawai4Nama": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "pegawai4Alasan": { "type": "string", "enum": ["", "SAKIT", "CUTI", "CUTI ALASAN PENTING", "TANPA KETERANGAN", "CUTI MELAHIRKAN"] },
+        "pegawai5Nama": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "pegawai5Alasan": { "type": "string", "enum": ["", "SAKIT", "CUTI", "CUTI ALASAN PENTING", "TANPA KETERANGAN", "CUTI MELAHIRKAN"] },
+        "pegawai6Nama": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "pegawai6Alasan": { "type": "string", "enum": ["", "SAKIT", "CUTI", "CUTI ALASAN PENTING", "TANPA KETERANGAN", "CUTI MELAHIRKAN"] },
+        "pegawai7Nama": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "pegawai7Alasan": { "type": "string", "enum": ["", "SAKIT", "CUTI", "CUTI ALASAN PENTING", "TANPA KETERANGAN", "CUTI MELAHIRKAN"] },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "tanggal",
+        "pegawai1Nama",
+        "pegawai1Alasan",
+        "pegawai2Nama",
+        "pegawai2Alasan",
+        "pegawai3Nama",
+        "pegawai3Alasan",
+        "pegawai4Nama",
+        "pegawai4Alasan",
+        "pegawai5Nama",
+        "pegawai5Alasan",
+        "pegawai6Nama",
+        "pegawai6Alasan",
+        "pegawai7Nama",
+        "pegawai7Alasan",
+        "createdByUid",
+        "createdByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MasterEmployee": {
+      "title": "MasterEmployee",
+      "description": "Master employee name directory used for automatic suggestions in the attendance/absence form.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "order": {
+          "type": "integer"
+        },
+        "workSchedule": {
+          "type": "string",
+          "enum": ["ALL", "MON_FRI"],
+          "description": "Workday schedule rule: ALL (Monday-Sunday) or MON_FRI (Monday-Friday, Saturday-Sunday holiday)."
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "order", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "AtkRequestReport": {
+      "title": "AtkRequestReport",
+      "description": "User-submitted ATK / pharmacy supply request form with date, unit/depo, 9 item rows (3.1-3.9), and notes.",
+      "type": "object",
+      "properties": {
+        "folderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tanggalPermintaan": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "depoUnit": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "item1Nama": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "item1Jumlah": { "type": "integer" },
+        "item1Satuan": { "type": "string", "enum": ["", "PAK", "PCS", "ROLL", "RIM"] },
+        "item2Nama": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "item2Jumlah": { "type": "integer" },
+        "item2Satuan": { "type": "string", "enum": ["", "PAK", "PCS", "ROLL", "RIM"] },
+        "item3Nama": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "item3Jumlah": { "type": "integer" },
+        "item3Satuan": { "type": "string", "enum": ["", "PAK", "PCS", "ROLL", "RIM"] },
+        "item4Nama": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "item4Jumlah": { "type": "integer" },
+        "item4Satuan": { "type": "string", "enum": ["", "PAK", "PCS", "ROLL", "RIM"] },
+        "item5Nama": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "item5Jumlah": { "type": "integer" },
+        "item5Satuan": { "type": "string", "enum": ["", "PAK", "PCS", "ROLL", "RIM"] },
+        "item6Nama": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "item6Jumlah": { "type": "integer" },
+        "item6Satuan": { "type": "string", "enum": ["", "PAK", "PCS", "ROLL", "RIM"] },
+        "item7Nama": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "item7Jumlah": { "type": "integer" },
+        "item7Satuan": { "type": "string", "enum": ["", "PAK", "PCS", "ROLL", "RIM"] },
+        "item8Nama": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "item8Jumlah": { "type": "integer" },
+        "item8Satuan": { "type": "string", "enum": ["", "PAK", "PCS", "ROLL", "RIM"] },
+        "item9Nama": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "item9Jumlah": { "type": "integer" },
+        "item9Satuan": { "type": "string", "enum": ["", "PAK", "PCS", "ROLL", "RIM"] },
+        "keterangan": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "submittedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "submittedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "folderId",
+        "tanggalPermintaan",
+        "depoUnit",
+        "item1Nama",
+        "item1Jumlah",
+        "item1Satuan",
+        "item2Nama",
+        "item2Jumlah",
+        "item2Satuan",
+        "item3Nama",
+        "item3Jumlah",
+        "item3Satuan",
+        "item4Nama",
+        "item4Jumlah",
+        "item4Satuan",
+        "item5Nama",
+        "item5Jumlah",
+        "item5Satuan",
+        "item6Nama",
+        "item6Jumlah",
+        "item6Satuan",
+        "item7Nama",
+        "item7Jumlah",
+        "item7Satuan",
+        "item8Nama",
+        "item8Jumlah",
+        "item8Satuan",
+        "item9Nama",
+        "item9Jumlah",
+        "item9Satuan",
+        "keterangan",
+        "submittedByUid",
+        "submittedByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MasterAtkItem": {
+      "title": "MasterAtkItem",
+      "description": "Master catalog of ATK / supply items (addable and removable as goods arrive) used in Permintaan ATK.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "defaultUnit": {
+          "type": "string",
+          "enum": ["", "PAK", "PCS", "ROLL", "RIM"]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "stockQty": {
+          "type": "integer",
+          "description": "Available stock quantity from incoming goods in Master Data ATK."
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "defaultUnit", "note", "stockQty", "createdByUid", "createdByName", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable activity audit log tracking who added, downloaded, modified, or deleted data in each folder.",
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": ["create", "download", "update", "delete"]
+        },
+        "folderId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$"
+        },
+        "folderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "targetType": {
+          "type": "string",
+          "enum": [
+            "file",
+            "folder",
+            "emergencyTrolley",
+            "temperatureMonitoring",
+            "atkRequest",
+            "employeeAbsence",
+            "shiftSchedule"
+          ]
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "department": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "action",
+        "folderId",
+        "folderName",
+        "targetId",
+        "targetName",
+        "targetType",
+        "userId",
+        "userName",
+        "department",
+        "createdAt"
+      ]
+    },
+    "ShiftSchedule": {
+      "title": "ShiftSchedule",
+      "description": "Monthly employee shift duty row grouped by depo unit with 28-31 daily shift codes (P, S, M, OF, L, C, SK, MID, CB).",
+      "type": "object",
+      "properties": {
+        "monthYm": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "depoUnit": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "employeeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "order": {
+          "type": "integer"
+        },
+        "days": {
+          "type": "array",
+          "minItems": 28,
+          "maxItems": 31,
+          "items": {
+            "type": "string",
+            "enum": ["", "P", "S", "M", "OF", "L", "C", "SK", "MID", "CB"]
+          }
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["monthYm", "depoUnit", "employeeName", "order", "days", "createdByUid", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Employee access allowlist keyed by normalized lowercase email key."
+    },
+    "/accessRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/AccessRequest" },
+      "description": "Incoming employee sign-in and registration email queue keyed by normalized lowercase email key."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Admin role grants keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/private/profile": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Isolated employee PII profile accessible only by the owner or admins."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Editable document categories shared across folders and files."
+    },
+    "/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/Folder" },
+      "description": "Shared company folders and sub-folders created by active employees."
+    },
+    "/files/{fileId}": {
+      "schema": { "$ref": "#/entities/VaultFile" },
+      "description": "File metadata records belonging to folders and active employees."
+    },
+    "/downloadLogs/{logId}": {
+      "schema": { "$ref": "#/entities/DownloadLog" },
+      "description": "Immutable download audit logs linked to files and employees."
+    },
+    "/emergencyTrolleyReports/{reportId}": {
+      "schema": { "$ref": "#/entities/EmergencyTrolleyReport" },
+      "description": "Emergency trolley inspection form submissions under LAPORAN TROLI EMERGENSI."
+    },
+    "/temperatureMonitoringReports/{reportId}": {
+      "schema": { "$ref": "#/entities/TemperatureMonitoringReport" },
+      "description": "Temperature monitoring form submissions inside sub-folders of LAPORAN MONITORING SUHU."
+    },
+    "/employeeAbsenceReports/{reportId}": {
+      "schema": { "$ref": "#/entities/EmployeeAbsenceReport" },
+      "description": "Admin-only employee absence form entries with date and 2.1-2.7 employee/reason slots."
+    },
+    "/masterEmployees/{masterId}": {
+      "schema": { "$ref": "#/entities/MasterEmployee" },
+      "description": "Master employee name directory for automatic lookup in the employee absence form."
+    },
+    "/atkRequests/{reportId}": {
+      "schema": { "$ref": "#/entities/AtkRequestReport" },
+      "description": "ATK and pharmacy supply request form submissions under PERMINTAAN ATK."
+    },
+    "/masterAtkItems/{masterAtkId}": {
+      "schema": { "$ref": "#/entities/MasterAtkItem" },
+      "description": "Master catalog of ATK / supply items used for selecting items in Permintaan ATK."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable folder activity audit trail covering create, download, update, and delete actions."
+    },
+    "/shiftSchedules/{scheduleId}": {
+      "schema": { "$ref": "#/entities/ShiftSchedule" },
+      "description": "Monthly duty shift schedules per depo unit and employee."
+    }
+  }
+}

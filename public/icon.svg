@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#1D4ED8"/>
+  <rect x="24" y="24" width="464" height="464" rx="92" stroke="rgba(255,255,255,0.16)" stroke-width="4"/>
+  <!-- Stylized Folder Vault -->
+  <path d="M112 164C112 146.327 126.327 132 144 132H212.5C221.3 132 229.7 135.6 235.7 142L254.3 162C260.3 168.4 268.7 172 277.5 172H368C385.673 172 400 186.327 400 204V348C400 365.673 385.673 380 368 380H144C126.327 380 112 365.673 112 348V164Z" fill="#FFFFFF"/>
+  <!-- Inner Shield Lock -->
+  <path d="M256 218L308 240V278C308 310.5 285.8 339.8 256 348C226.2 339.8 204 310.5 204 278V240L256 218Z" fill="#1D4ED8"/>
+  <path d="M244 282L252.5 290.5L270 272" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

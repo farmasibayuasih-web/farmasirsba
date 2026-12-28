@@ -1,0 +1,794 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.size() >= 5 &&
+        request.auth.token.email_verified == true;
+    }
+
+    function emailKey() {
+      return request.auth.token.email.lower().replace('[^a-z0-9]', '_');
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() &&
+        request.auth.token.email.lower() == 'farmasibayuasih@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isActiveEmployee() {
+      return isAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/employees/$(emailKey())) &&
+        get(/databases/$(database)/documents/employees/$(emailKey())).data.status == 'active' &&
+        get(/databases/$(database)/documents/employees/$(emailKey())).data.email.lower() == request.auth.token.email.lower()
+      );
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidEmployee(data) {
+      return data.keys().hasAll(['email', 'fullName', 'department', 'role', 'status', 'addedByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'fullName', 'department', 'role', 'status', 'addedByUid', 'createdAt', 'updatedAt']) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.email.matches('^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$') &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 64 &&
+        data.role in ['admin', 'staff'] &&
+        data.status in ['active', 'suspended'] &&
+        isValidId(data.addedByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAccessRequest(data) {
+      return data.keys().hasAll(['email', 'fullName', 'department', 'note', 'requesterUid', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'fullName', 'department', 'note', 'requesterUid', 'status', 'createdAt', 'updatedAt']) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.email.matches('^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$') &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 64 &&
+        data.note is string && data.note.size() <= 240 &&
+        isValidId(data.requesterUid) &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRole(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedByUid', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'grantedByUid', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        isValidId(data.grantedByUid) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserPrivateProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'department', 'lastLoginAt', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'department', 'lastLoginAt', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.department is string && data.department.size() >= 1 && data.department.size() <= 64 &&
+        data.lastLoginAt is timestamp &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 64 &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFolder(data) {
+      return data.keys().hasAll(['name', 'department', 'description', 'parentId', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'department', 'description', 'parentId', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 64 &&
+        data.description is string && data.description.size() <= 240 &&
+        data.parentId is string && (data.parentId == '' || isValidId(data.parentId)) &&
+        isValidId(data.createdByUid) &&
+        data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVaultFile(data) {
+      return data.keys().hasAll([
+          'name', 'originalName', 'mimeType', 'sizeBytes', 'folderId',
+          'department', 'description', 'storageName', 'uploadedByUid',
+          'uploadedByName', 'downloadCount', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'originalName', 'mimeType', 'sizeBytes', 'folderId',
+          'department', 'description', 'storageName', 'masterEmployeeId', 'uploadedByUid',
+          'uploadedByName', 'downloadCount', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 140 &&
+        data.originalName is string && data.originalName.size() >= 1 && data.originalName.size() <= 180 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120 &&
+        data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 52428800 &&
+        isValidId(data.folderId) &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 64 &&
+        data.description is string && data.description.size() <= 300 &&
+        data.storageName is string && data.storageName.size() >= 1 && data.storageName.size() <= 160 &&
+        data.storageName.matches('^[a-zA-Z0-9._\\-]+$') &&
+        (!('masterEmployeeId' in data) || (data.masterEmployeeId is string && (data.masterEmployeeId == '' || isValidId(data.masterEmployeeId)))) &&
+        isValidId(data.uploadedByUid) &&
+        data.uploadedByName is string && data.uploadedByName.size() >= 1 && data.uploadedByName.size() <= 100 &&
+        data.downloadCount is int && data.downloadCount >= 0 &&
+        data.status in ['active', 'archived'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDownloadLog(data) {
+      return data.keys().hasAll(['fileId', 'fileName', 'userId', 'userName', 'department', 'downloadedAt']) &&
+        data.keys().hasOnly(['fileId', 'fileName', 'userId', 'userName', 'department', 'downloadedAt']) &&
+        isValidId(data.fileId) &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 140 &&
+        isValidId(data.userId) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100 &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 64 &&
+        data.downloadedAt is timestamp;
+    }
+
+    function isValidEmergencyTrolleyReport(data) {
+      return data.keys().hasAll([
+          'folderId', 'tanggal', 'namaApoteker', 'depoUnit', 'jumlahObat', 'keteranganObat',
+          'jumlahBmhp', 'keteranganBmhp', 'tanggalKadaluarsa', 'gambar1', 'gambar2', 'gambar3',
+          'submittedByUid', 'submittedByName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'folderId', 'tanggal', 'namaApoteker', 'depoUnit', 'jumlahObat', 'keteranganObat',
+          'jumlahBmhp', 'keteranganBmhp', 'tanggalKadaluarsa', 'gambar1', 'gambar2', 'gambar3',
+          'submittedByUid', 'submittedByName', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.folderId) &&
+        data.tanggal is string && data.tanggal.size() >= 4 && data.tanggal.size() <= 20 &&
+        data.namaApoteker is string && data.namaApoteker.size() >= 2 && data.namaApoteker.size() <= 100 &&
+        data.depoUnit is string && data.depoUnit.size() <= 100 &&
+        data.jumlahObat is int && data.jumlahObat >= 0 && data.jumlahObat <= 1000000 &&
+        data.keteranganObat is string && data.keteranganObat.size() <= 300 &&
+        data.jumlahBmhp is int && data.jumlahBmhp >= 0 && data.jumlahBmhp <= 1000000 &&
+        data.keteranganBmhp is string && data.keteranganBmhp.size() <= 300 &&
+        data.tanggalKadaluarsa is string && data.tanggalKadaluarsa.size() >= 4 && data.tanggalKadaluarsa.size() <= 20 &&
+        data.gambar1 is string && data.gambar1.size() <= 180 &&
+        data.gambar2 is string && data.gambar2.size() <= 180 &&
+        data.gambar3 is string && data.gambar3.size() <= 180 &&
+        isValidId(data.submittedByUid) &&
+        data.submittedByName is string && data.submittedByName.size() >= 1 && data.submittedByName.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTemperatureMonitoringReport(data) {
+      return data.keys().hasAll([
+          'folderId', 'namaUnitDepo', 'bulan', 'tahun', 'gambar', 'keterangan',
+          'submittedByUid', 'submittedByName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'folderId', 'namaUnitDepo', 'bulan', 'tahun', 'gambar', 'keterangan',
+          'submittedByUid', 'submittedByName', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.folderId) &&
+        data.namaUnitDepo is string && data.namaUnitDepo.size() >= 2 && data.namaUnitDepo.size() <= 100 &&
+        data.bulan is string && data.bulan.size() >= 2 && data.bulan.size() <= 20 &&
+        data.tahun is int && data.tahun >= 2000 && data.tahun <= 2100 &&
+        data.gambar is string && data.gambar.size() <= 180 &&
+        data.keterangan is string && data.keterangan.size() <= 500 &&
+        isValidId(data.submittedByUid) &&
+        data.submittedByName is string && data.submittedByName.size() >= 1 && data.submittedByName.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAbsenceSlot(nama, alasan) {
+      return nama is string &&
+        nama.size() <= 100 &&
+        alasan in ['', 'SAKIT', 'CUTI', 'CUTI ALASAN PENTING', 'TANPA KETERANGAN', 'CUTI MELAHIRKAN'] &&
+        ((nama.size() == 0 && alasan == '') || (nama.size() >= 1 && alasan != ''));
+    }
+
+    function isValidEmployeeAbsenceReport(data) {
+      return data.keys().hasAll([
+          'tanggal',
+          'pegawai1Nama', 'pegawai1Alasan',
+          'pegawai2Nama', 'pegawai2Alasan',
+          'pegawai3Nama', 'pegawai3Alasan',
+          'pegawai4Nama', 'pegawai4Alasan',
+          'pegawai5Nama', 'pegawai5Alasan',
+          'pegawai6Nama', 'pegawai6Alasan',
+          'pegawai7Nama', 'pegawai7Alasan',
+          'createdByUid', 'createdByName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'tanggal',
+          'pegawai1Nama', 'pegawai1Alasan',
+          'pegawai2Nama', 'pegawai2Alasan',
+          'pegawai3Nama', 'pegawai3Alasan',
+          'pegawai4Nama', 'pegawai4Alasan',
+          'pegawai5Nama', 'pegawai5Alasan',
+          'pegawai6Nama', 'pegawai6Alasan',
+          'pegawai7Nama', 'pegawai7Alasan',
+          'createdByUid', 'createdByName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.tanggal is string && data.tanggal.size() >= 4 && data.tanggal.size() <= 20 &&
+        isValidAbsenceSlot(data.pegawai1Nama, data.pegawai1Alasan) &&
+        isValidAbsenceSlot(data.pegawai2Nama, data.pegawai2Alasan) &&
+        isValidAbsenceSlot(data.pegawai3Nama, data.pegawai3Alasan) &&
+        isValidAbsenceSlot(data.pegawai4Nama, data.pegawai4Alasan) &&
+        isValidAbsenceSlot(data.pegawai5Nama, data.pegawai5Alasan) &&
+        isValidAbsenceSlot(data.pegawai6Nama, data.pegawai6Alasan) &&
+        isValidAbsenceSlot(data.pegawai7Nama, data.pegawai7Alasan) &&
+        isValidId(data.createdByUid) &&
+        data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMasterEmployee(data) {
+      return data.keys().hasAll(['name', 'order', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'order', 'workSchedule', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        data.order is int && data.order >= 0 && data.order <= 10000 &&
+        (!('workSchedule' in data) || data.workSchedule in ['ALL', 'MON_FRI']) &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAtkItemSlot(nama, jumlah, satuan) {
+      return nama is string &&
+        nama.size() <= 120 &&
+        jumlah is int &&
+        jumlah >= 0 &&
+        jumlah <= 1000000 &&
+        satuan in ['', 'PAK', 'PCS', 'ROLL', 'RIM'] &&
+        ((nama.size() == 0 && jumlah == 0 && satuan == '') ||
+         (nama.size() >= 1 && jumlah >= 1 && satuan != ''));
+    }
+
+    function isValidAtkRequestReport(data) {
+      return data.keys().hasAll([
+          'folderId', 'tanggalPermintaan', 'depoUnit',
+          'item1Nama', 'item1Jumlah', 'item1Satuan',
+          'item2Nama', 'item2Jumlah', 'item2Satuan',
+          'item3Nama', 'item3Jumlah', 'item3Satuan',
+          'item4Nama', 'item4Jumlah', 'item4Satuan',
+          'item5Nama', 'item5Jumlah', 'item5Satuan',
+          'item6Nama', 'item6Jumlah', 'item6Satuan',
+          'item7Nama', 'item7Jumlah', 'item7Satuan',
+          'item8Nama', 'item8Jumlah', 'item8Satuan',
+          'item9Nama', 'item9Jumlah', 'item9Satuan',
+          'keterangan', 'submittedByUid', 'submittedByName', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'folderId', 'tanggalPermintaan', 'depoUnit',
+          'item1Nama', 'item1Jumlah', 'item1Satuan',
+          'item2Nama', 'item2Jumlah', 'item2Satuan',
+          'item3Nama', 'item3Jumlah', 'item3Satuan',
+          'item4Nama', 'item4Jumlah', 'item4Satuan',
+          'item5Nama', 'item5Jumlah', 'item5Satuan',
+          'item6Nama', 'item6Jumlah', 'item6Satuan',
+          'item7Nama', 'item7Jumlah', 'item7Satuan',
+          'item8Nama', 'item8Jumlah', 'item8Satuan',
+          'item9Nama', 'item9Jumlah', 'item9Satuan',
+          'keterangan', 'submittedByUid', 'submittedByName', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.folderId) &&
+        data.tanggalPermintaan is string && data.tanggalPermintaan.size() >= 4 && data.tanggalPermintaan.size() <= 20 &&
+        data.depoUnit is string && data.depoUnit.size() >= 2 && data.depoUnit.size() <= 100 &&
+        isValidAtkItemSlot(data.item1Nama, data.item1Jumlah, data.item1Satuan) &&
+        isValidAtkItemSlot(data.item2Nama, data.item2Jumlah, data.item2Satuan) &&
+        isValidAtkItemSlot(data.item3Nama, data.item3Jumlah, data.item3Satuan) &&
+        isValidAtkItemSlot(data.item4Nama, data.item4Jumlah, data.item4Satuan) &&
+        isValidAtkItemSlot(data.item5Nama, data.item5Jumlah, data.item5Satuan) &&
+        isValidAtkItemSlot(data.item6Nama, data.item6Jumlah, data.item6Satuan) &&
+        isValidAtkItemSlot(data.item7Nama, data.item7Jumlah, data.item7Satuan) &&
+        isValidAtkItemSlot(data.item8Nama, data.item8Jumlah, data.item8Satuan) &&
+        isValidAtkItemSlot(data.item9Nama, data.item9Jumlah, data.item9Satuan) &&
+        data.keterangan is string && data.keterangan.size() <= 500 &&
+        isValidId(data.submittedByUid) &&
+        data.submittedByName is string && data.submittedByName.size() >= 1 && data.submittedByName.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMasterAtkItem(data) {
+      return data.keys().hasAll(['name', 'defaultUnit', 'note', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'defaultUnit', 'note', 'stockQty', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.defaultUnit in ['', 'PAK', 'PCS', 'ROLL', 'RIM'] &&
+        data.note is string && data.note.size() <= 120 &&
+        (!('stockQty' in data) || (data.stockQty is int && data.stockQty >= 0 && data.stockQty <= 1000000)) &&
+        isValidId(data.createdByUid) &&
+        data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'action', 'folderId', 'folderName', 'targetId', 'targetName',
+          'targetType', 'userId', 'userName', 'department', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'action', 'folderId', 'folderName', 'targetId', 'targetName',
+          'targetType', 'detail', 'userId', 'userName', 'department', 'createdAt'
+        ]) &&
+        data.action in ['create', 'download', 'update', 'delete'] &&
+        data.folderId is string && (data.folderId == '' || isValidId(data.folderId)) &&
+        data.folderName is string && data.folderName.size() >= 1 && data.folderName.size() <= 160 &&
+        isValidId(data.targetId) &&
+        data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 140 &&
+        data.targetType in ['file', 'folder', 'emergencyTrolley', 'temperatureMonitoring', 'atkRequest', 'employeeAbsence', 'shiftSchedule'] &&
+        (!('detail' in data) || (data.detail is string && data.detail.size() <= 240)) &&
+        isValidId(data.userId) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100 &&
+        data.department is string && data.department.size() >= 2 && data.department.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidShiftSchedule(data) {
+      return data.keys().hasAll(['monthYm', 'depoUnit', 'employeeName', 'order', 'days', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['monthYm', 'depoUnit', 'employeeName', 'order', 'days', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.monthYm is string && data.monthYm.matches('^\\d{4}-\\d{2}$') &&
+        data.depoUnit is string && data.depoUnit.size() >= 2 && data.depoUnit.size() <= 80 &&
+        data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 100 &&
+        data.order is int && data.order >= 0 && data.order <= 10000 &&
+        data.days is list && data.days.size() >= 28 && data.days.size() <= 31 &&
+        data.days.hasOnly(['', 'P', 'S', 'M', 'OF', 'L', 'C', 'SK', 'MID', 'CB']) &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Employee Directory (Allowlist)
+    match /employees/{employeeId} {
+      allow get: if isValidId(employeeId) && isVerifiedUser() && (
+        isAdmin() ||
+        (employeeId == emailKey() && existing().email.lower() == request.auth.token.email.lower())
+      );
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(employeeId) && isVerifiedUser() && isValidEmployee(incoming()) &&
+        isAdmin() &&
+        incoming().addedByUid == request.auth.uid &&
+        incoming().email.lower().replace('[^a-z0-9]', '_') == employeeId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(employeeId) && isVerifiedUser() && isValidEmployee(incoming()) &&
+        isAdmin() &&
+        incoming().email == existing().email &&
+        incoming().addedByUid == existing().addedByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'department', 'role', 'status', 'updatedAt']);
+      allow delete: if isValidId(employeeId) && isVerifiedUser() && isAdmin() &&
+        existing().email.lower() != 'farmasibayuasih@gmail.com';
+    }
+
+    // 1b. Incoming Sign-In / Registration Access Requests Queue
+    match /accessRequests/{requestId} {
+      allow get: if isValidId(requestId) && isVerifiedUser() && (
+        isAdmin() ||
+        (requestId == emailKey() && (resource == null || existing().requesterUid == request.auth.uid))
+      );
+      allow list: if isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        resource.data.requesterUid == request.auth.uid
+      );
+      allow create: if isValidId(requestId) && isVerifiedUser() && isValidAccessRequest(incoming()) &&
+        requestId == emailKey() &&
+        incoming().requesterUid == request.auth.uid &&
+        incoming().email.lower() == request.auth.token.email.lower() &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(requestId) && isVerifiedUser() && isValidAccessRequest(incoming()) &&
+        incoming().email == existing().email &&
+        incoming().requesterUid == existing().requesterUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'department', 'note', 'status', 'updatedAt'])) ||
+          (requestId == emailKey() &&
+           existing().requesterUid == request.auth.uid &&
+           existing().status == 'pending' &&
+           incoming().status == 'pending' &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'department', 'note', 'updatedAt']))
+        );
+      allow delete: if isValidId(requestId) && isVerifiedUser() && (
+        isAdmin() ||
+        (requestId == emailKey() && existing().requesterUid == request.auth.uid)
+      );
+    }
+
+    // 2. Admin Grants
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser() && (userId == request.auth.uid || isBootstrappedAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isValidId(userId) && isVerifiedUser() && isValidAdminRole(incoming()) &&
+        isBootstrappedAdmin() &&
+        incoming().uid == userId &&
+        incoming().grantedByUid == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(userId) && isVerifiedUser() && isBootstrappedAdmin();
+    }
+
+    // 3. Private User PII Profiles (Split Collection)
+    match /users/{userId}/private/profile {
+      allow get: if isValidId(userId) && isVerifiedUser() && (userId == request.auth.uid || isAdmin());
+      allow list: if false;
+      allow create: if isValidId(userId) && isVerifiedUser() && isValidUserPrivateProfile(incoming()) &&
+        userId == request.auth.uid &&
+        incoming().uid == request.auth.uid &&
+        incoming().email.lower() == request.auth.token.email.lower() &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerifiedUser() && isValidUserPrivateProfile(incoming()) &&
+        userId == request.auth.uid &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'lastLoginAt', 'updatedAt']);
+      allow delete: if isValidId(userId) && isVerifiedUser() && isAdmin();
+    }
+
+    // 4. Document Categories
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) && isVerifiedUser() && isActiveEmployee();
+      allow list: if isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        resource.data.createdByUid == request.auth.uid
+      );
+      allow create: if isValidId(categoryId) && isVerifiedUser() && isValidCategory(incoming()) &&
+        isAdmin() &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(categoryId) && isVerifiedUser() && isValidCategory(incoming()) &&
+        isAdmin() &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']);
+      allow delete: if isValidId(categoryId) && isVerifiedUser() && isAdmin();
+    }
+
+    // 5. Company Folders & Sub-Folders
+    match /folders/{folderId} {
+      allow get: if isValidId(folderId) && isVerifiedUser() && isActiveEmployee();
+      allow list: if isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        resource.data.createdByUid == request.auth.uid
+      );
+      allow create: if isValidId(folderId) && isVerifiedUser() && isValidFolder(incoming()) &&
+        isActiveEmployee() &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().parentId == '' || (
+          incoming().parentId != folderId &&
+          exists(/databases/$(database)/documents/folders/$(incoming().parentId))
+        ));
+      allow update: if isValidId(folderId) && isVerifiedUser() && isValidFolder(incoming()) &&
+        isAdmin() &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (incoming().parentId == '' || (
+          incoming().parentId != folderId &&
+          exists(/databases/$(database)/documents/folders/$(incoming().parentId))
+        )) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'department', 'description', 'parentId', 'updatedAt']);
+      allow delete: if isValidId(folderId) && isVerifiedUser() && isAdmin();
+    }
+
+    // 6. Company Files
+    match /files/{fileId} {
+      allow get: if isValidId(fileId) && isVerifiedUser() && isActiveEmployee();
+      allow list: if isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        resource.data.uploadedByUid == request.auth.uid
+      );
+      allow create: if isValidId(fileId) && isVerifiedUser() && isValidVaultFile(incoming()) &&
+        isActiveEmployee() &&
+        incoming().uploadedByUid == request.auth.uid &&
+        incoming().downloadCount == 0 &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/folders/$(incoming().folderId));
+      allow update: if isValidId(fileId) && isVerifiedUser() && isValidVaultFile(incoming()) &&
+        isActiveEmployee() &&
+        incoming().uploadedByUid == existing().uploadedByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() &&
+           incoming().diff(existing()).affectedKeys().hasOnly([
+             'name', 'originalName', 'mimeType', 'sizeBytes', 'storageName',
+             'folderId', 'department', 'description', 'masterEmployeeId',
+             'status', 'downloadCount', 'updatedAt'
+           ]) &&
+           exists(/databases/$(database)/documents/folders/$(incoming().folderId))) ||
+          (existing().status == 'active' &&
+           incoming().originalName == existing().originalName &&
+           incoming().mimeType == existing().mimeType &&
+           incoming().sizeBytes == existing().sizeBytes &&
+           incoming().storageName == existing().storageName &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['downloadCount', 'updatedAt']) &&
+           incoming().downloadCount == existing().downloadCount + 1)
+        );
+      allow delete: if isValidId(fileId) && isVerifiedUser() && isAdmin();
+    }
+
+    // 6. Immutable Download Audit Logs
+    match /downloadLogs/{logId} {
+      allow get: if isValidId(logId) && isVerifiedUser() && (
+        isAdmin() ||
+        existing().userId == request.auth.uid
+      );
+      allow list: if isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        resource.data.userId == request.auth.uid
+      );
+      allow create: if isValidId(logId) && isVerifiedUser() && isValidDownloadLog(incoming()) &&
+        isActiveEmployee() &&
+        incoming().userId == request.auth.uid &&
+        incoming().downloadedAt == request.time &&
+        exists(/databases/$(database)/documents/files/$(incoming().fileId));
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // 7. Emergency Trolley Reports
+    match /emergencyTrolleyReports/{reportId} {
+      allow get: if isValidId(reportId) && isVerifiedUser() && isActiveEmployee();
+      allow list: if isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        resource.data.submittedByUid == request.auth.uid
+      );
+      allow create: if isValidId(reportId) && isVerifiedUser() && isValidEmergencyTrolleyReport(incoming()) &&
+        isActiveEmployee() &&
+        incoming().submittedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/folders/$(incoming().folderId));
+      allow update: if isValidId(reportId) && isVerifiedUser() && isValidEmergencyTrolleyReport(incoming()) &&
+        isAdmin() &&
+        incoming().folderId == existing().folderId &&
+        incoming().submittedByUid == existing().submittedByUid &&
+        incoming().submittedByName == existing().submittedByName &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'tanggal', 'namaApoteker', 'depoUnit', 'jumlahObat', 'keteranganObat',
+          'jumlahBmhp', 'keteranganBmhp', 'tanggalKadaluarsa',
+          'gambar1', 'gambar2', 'gambar3', 'updatedAt'
+        ]);
+      allow delete: if isValidId(reportId) && isVerifiedUser() && isAdmin();
+    }
+
+    // 8. Temperature Monitoring Reports (Sub-folders of LAPORAN MONITORING SUHU)
+    match /temperatureMonitoringReports/{reportId} {
+      allow get: if isValidId(reportId) && isVerifiedUser() && isActiveEmployee();
+      allow list: if isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        resource.data.submittedByUid == request.auth.uid
+      );
+      allow create: if isValidId(reportId) && isVerifiedUser() && isValidTemperatureMonitoringReport(incoming()) &&
+        isActiveEmployee() &&
+        incoming().submittedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/folders/$(incoming().folderId));
+      allow update: if isValidId(reportId) && isVerifiedUser() && isValidTemperatureMonitoringReport(incoming()) &&
+        isAdmin() &&
+        incoming().folderId == existing().folderId &&
+        incoming().submittedByUid == existing().submittedByUid &&
+        incoming().submittedByName == existing().submittedByName &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'namaUnitDepo', 'bulan', 'tahun', 'gambar', 'keterangan', 'updatedAt'
+        ]);
+      allow delete: if isValidId(reportId) && isVerifiedUser() && isAdmin();
+    }
+
+    // 9. Employee Absence Reports (Admin-Only Create/Update/Delete)
+    match /employeeAbsenceReports/{reportId} {
+      allow get: if isValidId(reportId) && isVerifiedUser() && isActiveEmployee();
+      allow list: if isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        resource.data.createdByUid == request.auth.uid
+      );
+      allow create: if isValidId(reportId) && isVerifiedUser() && isValidEmployeeAbsenceReport(incoming()) &&
+        isAdmin() &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(reportId) && isVerifiedUser() && isValidEmployeeAbsenceReport(incoming()) &&
+        isAdmin() &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdByName == existing().createdByName &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'tanggal',
+          'pegawai1Nama', 'pegawai1Alasan',
+          'pegawai2Nama', 'pegawai2Alasan',
+          'pegawai3Nama', 'pegawai3Alasan',
+          'pegawai4Nama', 'pegawai4Alasan',
+          'pegawai5Nama', 'pegawai5Alasan',
+          'pegawai6Nama', 'pegawai6Alasan',
+          'pegawai7Nama', 'pegawai7Alasan',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(reportId) && isVerifiedUser() && isAdmin();
+    }
+
+    // 10. Master Employee Names Directory (Admin-Only Create/Update/Delete)
+    match /masterEmployees/{masterId} {
+      allow get: if isValidId(masterId) && isVerifiedUser() && isActiveEmployee();
+      allow list: if isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        resource.data.createdByUid == request.auth.uid
+      );
+      allow create: if isValidId(masterId) && isVerifiedUser() && isValidMasterEmployee(incoming()) &&
+        isAdmin() &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(masterId) && isVerifiedUser() && isValidMasterEmployee(incoming()) &&
+        isAdmin() &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'order', 'workSchedule', 'updatedAt']);
+      allow delete: if isValidId(masterId) && isVerifiedUser() && isAdmin();
+    }
+
+    // 11. ATK / Supply Request Reports (PERMINTAAN ATK)
+    match /atkRequests/{reportId} {
+      allow get: if isValidId(reportId) && isVerifiedUser() && isActiveEmployee();
+      allow list: if isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        resource.data.submittedByUid == request.auth.uid
+      );
+      allow create: if isValidId(reportId) && isVerifiedUser() && isValidAtkRequestReport(incoming()) &&
+        isActiveEmployee() &&
+        incoming().submittedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/folders/$(incoming().folderId));
+      allow update: if isValidId(reportId) && isVerifiedUser() && isValidAtkRequestReport(incoming()) &&
+        isAdmin() &&
+        incoming().folderId == existing().folderId &&
+        incoming().submittedByUid == existing().submittedByUid &&
+        incoming().submittedByName == existing().submittedByName &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'tanggalPermintaan', 'depoUnit',
+          'item1Nama', 'item1Jumlah', 'item1Satuan',
+          'item2Nama', 'item2Jumlah', 'item2Satuan',
+          'item3Nama', 'item3Jumlah', 'item3Satuan',
+          'item4Nama', 'item4Jumlah', 'item4Satuan',
+          'item5Nama', 'item5Jumlah', 'item5Satuan',
+          'item6Nama', 'item6Jumlah', 'item6Satuan',
+          'item7Nama', 'item7Jumlah', 'item7Satuan',
+          'item8Nama', 'item8Jumlah', 'item8Satuan',
+          'item9Nama', 'item9Jumlah', 'item9Satuan',
+          'keterangan', 'updatedAt'
+        ]);
+      allow delete: if isValidId(reportId) && isVerifiedUser() && isAdmin();
+    }
+
+    // 12. Master ATK Item Catalog (PERMINTAAN ATK - Admin-Only Catalog Management + Request Stock Decrement)
+    match /masterAtkItems/{masterAtkId} {
+      allow get: if isValidId(masterAtkId) && isVerifiedUser() && isActiveEmployee();
+      allow list: if isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        resource.data.createdByUid == request.auth.uid
+      );
+      allow create: if isValidId(masterAtkId) && isVerifiedUser() && isValidMasterAtkItem(incoming()) &&
+        isAdmin() &&
+        'stockQty' in incoming() &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(masterAtkId) && isVerifiedUser() && isValidMasterAtkItem(incoming()) &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdByName == existing().createdByName &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'defaultUnit', 'note', 'stockQty', 'updatedAt'])) ||
+          (isActiveEmployee() &&
+           'stockQty' in incoming() &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'updatedAt']) &&
+           (!('stockQty' in existing()) || incoming().stockQty < existing().stockQty))
+        );
+      allow delete: if isValidId(masterAtkId) && isVerifiedUser() && isAdmin();
+    }
+
+    // 13. Immutable Folder Activity Audit Logs
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isVerifiedUser() && (
+        isAdmin() ||
+        existing().userId == request.auth.uid
+      );
+      allow list: if isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        resource.data.userId == request.auth.uid
+      );
+      allow create: if isValidId(logId) && isVerifiedUser() && isValidAuditLog(incoming()) &&
+        isActiveEmployee() &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // 14. Monthly Shift Schedules (Admin-Only Create/Update/Delete)
+    match /shiftSchedules/{scheduleId} {
+      allow get: if isValidId(scheduleId) && isVerifiedUser() && isActiveEmployee();
+      allow list: if isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        resource.data.createdByUid == request.auth.uid
+      );
+      allow create: if isValidId(scheduleId) && isVerifiedUser() && isValidShiftSchedule(incoming()) &&
+        isAdmin() &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(scheduleId) && isVerifiedUser() && isValidShiftSchedule(incoming()) &&
+        isAdmin() &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['monthYm', 'depoUnit', 'employeeName', 'order', 'days', 'updatedAt']);
+      allow delete: if isValidId(scheduleId) && isVerifiedUser() && isAdmin();
+    }
+  }
+}
