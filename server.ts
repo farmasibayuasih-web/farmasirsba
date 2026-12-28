@@ -17,7 +17,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const BOOTSTRAP_ADMIN_EMAIL = 'farmasibayuasih@gmail.com';
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 MB
 
 interface FirebaseConfig {
